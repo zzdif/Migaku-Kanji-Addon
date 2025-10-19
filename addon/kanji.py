@@ -486,6 +486,9 @@ class KanjiDB:
 
     # Returns Recognition kanji matching interval criteria (known: >=21 days, learning: <21 days)
     def find_recognition_kanji_by_interval(self, criteria="known"):
+        if criteria not in ("known", "learning"):
+            raise ValueError(f"Invalid criteria: {criteria}. Must be 'known' or 'learning'")
+
         table = f"usr.{CardType.Recognition.label}_card_ids"
         rows = self.crs_execute_and_fetch_all(
             f"SELECT character, card_id FROM {table} WHERE card_id > 0"
@@ -496,14 +499,20 @@ class KanjiDB:
         for character, card_id in rows:
             try:
                 card = aqt.mw.col.getCard(card_id)
+            except Exception:
+                # Card deleted, skip
+                continue
+
+            try:
                 ival = card_ival(card)
 
                 if criteria == "known" and ival >= 21:
                     matching_chars.append(character)
                 elif criteria == "learning" and 0 < ival < 21:
                     matching_chars.append(character)
-            except:
-                # Card deleted, skip
+            except Exception as e:
+                # Unexpected error calculating interval - log and skip
+                util.log(f"Error calculating interval for card {card_id}, character {character}: {e}")
                 continue
 
         return matching_chars

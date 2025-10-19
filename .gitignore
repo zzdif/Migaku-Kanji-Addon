@@ -5,10 +5,16 @@
 
 .env.development
 TODO.md
+Session.vim
 
 tmp/
 kanjivg/
 /addon/mecab/dic
+
+# AI dev
+CLAUDE.local.md
+.claude/
+.serena/
 
 # Anki
 user_files/

@@ -80,10 +80,17 @@ class AutoProductionDialog(QDialog):
 
         if r:
             criteria_label = "known" if criteria == "known" else "learning"
+
+            # Limit character display to avoid huge message boxes
+            if add_amt <= 10:
+                char_display = ' '.join(new_chars)
+            else:
+                char_display = f"{' '.join(new_chars[:10])}... and {add_amt - 10} more"
+
             QMessageBox.information(
                 self,
                 "Created Production Cards",
-                f"Created {add_amt} Production cards from {criteria_label} Recognition kanji:\n\n{' '.join(new_chars)}",
+                f"Created {add_amt} Production cards from {criteria_label} Recognition kanji:\n\n{char_display}",
             )
             self.accept()
         else:

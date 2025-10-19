@@ -164,32 +164,39 @@ def on_profile_open_auto_production():
     if last_run == today:
         return
 
-    try:
-        criteria = config.get("auto_production_criteria", "known")
-        count, chars = aqt.mw.migaku_kanji_db.auto_create_production_from_recognition(criteria)
+    # Defer execution to avoid blocking Anki startup
+    def run_auto_production():
+        try:
+            criteria = config.get("auto_production_criteria", "known")
+            count, chars = aqt.mw.migaku_kanji_db.auto_create_production_from_recognition(criteria)
 
-        config.set("auto_production_last_run", today)
-        config.write()
+            # Save immediately after successful creation
+            config.set("auto_production_last_run", today)
+            config.write()
 
-        if count > 0:
-            criteria_label = "known" if criteria == "known" else "learning"
-            if count <= 5:
-                char_list = "".join(chars)
-                msg = f"<center>Auto-created Production cards from {criteria_label} Recognition kanji:<br>{char_list}</center>"
-            else:
-                msg = f"<center>Auto-created {count} Production cards<br>from {criteria_label} Recognition kanji</center>"
-            aqt.utils.tooltip(msg)
-    except InvalidDeckError as e:
-        # Show error for configuration issues (user needs to fix settings)
-        util.error_msg(
-            aqt.mw,
-            f"Failed to auto-create Production cards:\n\n"
-            f"No or invalid deck selected for {e.card_type.label} cards.\n\n"
-            f"Please go to the settings and select the deck into which new {e.card_type.label} cards should be added."
-        )
-    except Exception as e:
-        # Other errors: log silently (follows automated operation pattern)
-        util.log("Auto-production failed:", str(e))
+            # Display notification (failures here won't affect last_run tracking)
+            if count > 0:
+                criteria_label = "known" if criteria == "known" else "learning"
+                if count <= 5:
+                    char_list = "".join(chars)
+                    msg = f"<center>Auto-created Production cards from {criteria_label} Recognition kanji:<br>{char_list}</center>"
+                else:
+                    msg = f"<center>Auto-created {count} Production cards<br>from {criteria_label} Recognition kanji</center>"
+                aqt.utils.tooltip(msg)
+        except InvalidDeckError as e:
+            # Show error for configuration issues (user needs to fix settings)
+            util.error_msg(
+                aqt.mw,
+                f"Failed to auto-create Production cards:\n\n"
+                f"No or invalid deck selected for {e.card_type.label} cards.\n\n"
+                f"Please go to the settings and select the deck into which new {e.card_type.label} cards should be added."
+            )
+        except Exception as e:
+            # Other errors: log silently (follows automated operation pattern)
+            util.log("Auto-production failed:", str(e))
+
+    # Run after 1 second to allow Anki to finish loading
+    QTimer.singleShot(1000, run_auto_production)
 
 
 aqt.mw.migaku_kanji_db = kanji.KanjiDB()
