@@ -7,11 +7,15 @@ from .stats_window import StatsWindow
 from .create_cards_from_notes_dialog import CreateCardsFromNotesDialog
 from .mark_known_dialog import MarkKnownDialog, MarkKnownFromNotesDialog
 from .convert_notes_dialog import ConvertNotesDialog
+from .auto_production_dialog import AutoProductionDialog
 from . import card_layout
 from . import reviewer
 from . import version
 from . import util
 from . import updater
+from .errors import InvalidDeckError
+from . import config
+from datetime import date
 
 
 import anki
@@ -40,6 +44,10 @@ def setup_menu():
     add_kanji_action = QAction("Add New Cards", aqt.mw)
     add_kanji_action.triggered.connect(on_add_cards)
     submenu.addAction(add_kanji_action)
+
+    auto_prod_action = QAction("Create Production from Recognition", aqt.mw)
+    auto_prod_action.triggered.connect(on_auto_production)
+    submenu.addAction(auto_prod_action)
 
     mark_known_action = QAction("Mark Known", aqt.mw)
     mark_known_action.triggered.connect(on_mark_known)
@@ -71,6 +79,10 @@ def on_add_cards():
 
 def on_mark_known():
     MarkKnownDialog.show_modal(parent=aqt.mw)
+
+
+def on_auto_production():
+    AutoProductionDialog.show_modal(aqt.mw)
 
 
 def on_recalc():
@@ -141,8 +153,48 @@ def on_profile_open():
         f.write(version.VERSION_STRING)
 
 
+# Auto-create Production cards from Recognition if enabled
+def on_profile_open_auto_production():
+    if not config.get("auto_production_enabled", False):
+        return
+
+    last_run = config.get("auto_production_last_run", "")
+    today = date.today().isoformat()
+
+    if last_run == today:
+        return
+
+    try:
+        criteria = config.get("auto_production_criteria", "known")
+        count, chars = aqt.mw.migaku_kanji_db.auto_create_production_from_recognition(criteria)
+
+        config.set("auto_production_last_run", today)
+        config.write()
+
+        if count > 0:
+            criteria_label = "known" if criteria == "known" else "learning"
+            if count <= 5:
+                char_list = "".join(chars)
+                msg = f"<center>Auto-created Production cards from {criteria_label} Recognition kanji:<br>{char_list}</center>"
+            else:
+                msg = f"<center>Auto-created {count} Production cards<br>from {criteria_label} Recognition kanji</center>"
+            aqt.utils.tooltip(msg)
+    except InvalidDeckError as e:
+        # Show error for configuration issues (user needs to fix settings)
+        util.error_msg(
+            aqt.mw,
+            f"Failed to auto-create Production cards:\n\n"
+            f"No or invalid deck selected for {e.card_type.label} cards.\n\n"
+            f"Please go to the settings and select the deck into which new {e.card_type.label} cards should be added."
+        )
+    except Exception as e:
+        # Other errors: log silently (follows automated operation pattern)
+        util.log("Auto-production failed:", str(e))
+
+
 aqt.mw.migaku_kanji_db = kanji.KanjiDB()
 aqt.gui_hooks.profile_did_open.append(on_profile_open)
+aqt.gui_hooks.profile_did_open.append(on_profile_open_auto_production)
 setup_menu()
 
 

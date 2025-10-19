@@ -15,6 +15,7 @@ from . import config
 from . import text_parser
 from .kanji_confirm_dialog import KanjiConfirmDialog
 from .search_engine import SearchEngine
+from .stats_window import card_ival
 
 kanji_db_path = addon_path("kanji.db")
 user_db_path = user_path("user.db")
@@ -482,6 +483,45 @@ class KanjiDB:
                         kanji.append(k)
 
         return aqt.mw.migaku_kanji_db.new_characters(card_type, kanji)
+
+    # Returns Recognition kanji matching interval criteria (known: >=21 days, learning: <21 days)
+    def find_recognition_kanji_by_interval(self, criteria="known"):
+        table = f"usr.{CardType.Recognition.label}_card_ids"
+        rows = self.crs_execute_and_fetch_all(
+            f"SELECT character, card_id FROM {table} WHERE card_id > 0"
+        )
+
+        matching_chars = []
+
+        for character, card_id in rows:
+            try:
+                card = aqt.mw.col.getCard(card_id)
+                ival = card_ival(card)
+
+                if criteria == "known" and ival >= 21:
+                    matching_chars.append(character)
+                elif criteria == "learning" and 0 < ival < 21:
+                    matching_chars.append(character)
+            except:
+                # Card deleted, skip
+                continue
+
+        return matching_chars
+
+    # Creates Production cards from Recognition kanji matching interval criteria
+    # Returns tuple: (count, character_list)
+    def auto_create_production_from_recognition(self, criteria="known"):
+        recognition_chars = self.find_recognition_kanji_by_interval(criteria)
+        new_chars = self.new_characters(CardType.Production, recognition_chars)
+
+        if len(new_chars) > 0:
+            self.make_cards_from_characters(
+                CardType.Production,
+                new_chars,
+                "Auto Production from Recognition"
+            )
+
+        return len(new_chars), new_chars
 
     # Returns a list of tuples: (word, reading, note id list, is_new)
     # Seen ones first, then sorted by amount of note ids.

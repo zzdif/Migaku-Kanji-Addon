@@ -84,6 +84,28 @@ class CardTypeSettingsWidget(QWidget):
             self.hide_keywords_box.setChecked(self.card_type.hide_keywords)
             lyt.addWidget(self.hide_keywords_box)
 
+            self.auto_production_enabled_box = QCheckBox(
+                "Automatically create Production cards from Recognition cards daily"
+            )
+            self.auto_production_enabled_box.setChecked(
+                config.get("auto_production_enabled", False)
+            )
+            lyt.addWidget(self.auto_production_enabled_box)
+
+            self.auto_production_criteria_box = QComboBox()
+            self.auto_production_criteria_box.addItem("Known (interval ≥ 21 days)", "known")
+            self.auto_production_criteria_box.addItem("Learning (interval < 21 days)", "learning")
+            self.auto_production_criteria_box.setCurrentIndex(
+                self.auto_production_criteria_box.findData(
+                    config.get("auto_production_criteria", "known")
+                )
+            )
+            lyt_add_with_label(
+                lyt,
+                self.auto_production_criteria_box,
+                "Auto-create interval criteria:",
+            )
+
         self.add_primitives_box = QCheckBox(
             "Automatically create cards for unknown primitives"
         )
@@ -165,6 +187,8 @@ class CardTypeSettingsWidget(QWidget):
         self.card_type.hide_default_words = self.hide_default_words_box.isChecked()
         if self.card_type == CardType.Production:
             self.card_type.hide_keywords = self.hide_keywords_box.isChecked()
+            config.set("auto_production_enabled", self.auto_production_enabled_box.isChecked())
+            config.set("auto_production_criteria", str(self.auto_production_criteria_box.currentData()))
         self.card_type.add_primitives = self.add_primitives_box.isChecked()
         self.card_type.auto_card_creation = self.auto_card_creation_box.isChecked()
         self.card_type.auto_card_creation_msg = (

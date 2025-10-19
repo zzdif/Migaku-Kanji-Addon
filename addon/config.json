@@ -2,5 +2,8 @@
     "word_recognized": [
         { "deck": "All", "note": "Migaku Japanese", "card": 0, "field": "Sentence" },
         { "deck": "All", "note": "Migaku Japanese", "card": 0, "field": "Target Word" }
-    ]
+    ],
+    "auto_production_enabled": false,
+    "auto_production_criteria": "known",
+    "auto_production_last_run": ""
 }
